@@ -1,0 +1,53 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Sintapp</title><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-180.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#5a0a14">
+<style>
+:root{--bg:#fbf8f2;--fg:#24141a;--card:#fff;--a:#7b1113;--g:#c9a227;--b:#0038a8;--r:#ce1126;--line:#e6dccb}
+[data-t=sintapp]{--bg:#2b060d;--fg:#fbf3df;--card:#3d0c16;--a:#e8c45a;--b:#3b6fe0;--line:#6a2a33}
+[data-t=dark]{--bg:#12131a;--fg:#eee;--card:#1c1e28;--a:#e8c45a;--line:#333646}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,sans-serif;padding:env(safe-area-inset-top) 0 90px}
+header,main{max-width:560px;margin:auto;padding:14px}header{display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid;border-image:linear-gradient(90deg,var(--b),var(--g),var(--r)) 1}
+h1,h2{font-family:Georgia,serif;color:var(--a);margin:.4em 0}.c{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0}
+input,select,button{font:inherit;width:100%;padding:10px;margin:4px 0;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--fg)}
+button{border-color:var(--g);cursor:pointer}nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:2px solid var(--g);padding:4px 4px calc(4px + env(safe-area-inset-bottom))}
+nav button{border:0;font-size:12px;padding:8px 0}nav .on{color:var(--a);font-weight:700}.s{font-size:13px;opacity:.75}a{color:var(--a)}
+</style></head><body>
+<header><div id="who" class="s"></div><h1>Sintapp</h1></header><main id="m"></main><nav id="n"></nav>
+<script src="config.js"></script><script>
+const $=s=>document.querySelector(s),get=(k,d)=>{try{return JSON.parse(localStorage[k])}catch{return d}},put=(k,v)=>localStorage[k]=JSON.stringify(v);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let me=get('me'),tab='Home',token='',uid='';
+document.documentElement.dataset.t=get('t','sintapp');
+const sb=(path,o={})=>fetch(CFG.SUPABASE_URL+path,{...o,headers:{apikey:CFG.SUPABASE_KEY,'Content-Type':'application/json',...(token&&{Authorization:'Bearer '+token}),...o.headers}}).then(async r=>{if(!r.ok)throw Error(r.status);const t=await r.text();return t?JSON.parse(t):null});
+const list=(k,fields)=>`<div class=c>${get(k,[]).map((x,i)=>`<p>${x.map(esc).join(' · ')} <a href=# onclick="del('${k}',${i});return false">remove</a></p>`).join('')||'<p class=s>Nothing yet. Add one below.</p>'}${fields.map((f,i)=>`<input id=${k}${i} placeholder="${f[0]}" type=${f[1]||'text'}>`).join('')}<button onclick="add('${k}',${fields.length})">Add</button></div>`;
+function add(k,n){const v=[...Array(n)].map((_,i)=>$('#'+k+i).value.trim());if(v.some(x=>!x))return;put(k,[...get(k,[]),v]);show()}
+function del(k,i){const a=get(k,[]);a.splice(i,1);put(k,a);show()}
+const V={
+Home:()=>`<h2>Kumusta, Isko!</h2><div class=c><b>Campus news</b><p class=s>Connect to the internet to receive campus news, announcements and updates.</p><div id=news>Loading…</div></div>
+<button onclick="go('Profs')">Find a professor</button><button onclick="go('Login')">For professors: share my location</button>
+<div class=c><b>Official links</b><p><a href="https://www.pup.edu.ph/" target=_blank>PUP website</a><br><a href="https://www.pup.edu.ph/announcements/" target=_blank>Official announcements</a></p></div>`,
+Classes:()=>`<h2>Class schedule</h2>${list('cls',[['Subject'],['Day and time'],['Room'],['Professor']])}`,
+Tasks:()=>`<h2>Deadlines</h2>${list('due',[['Task'],['Due date','date']])}`,
+GWA:()=>{const g=get('gwa',[]),u=g.reduce((s,x)=>s+ +x[2],0);return`<h2>GWA calculator</h2><div class=c><b>${u?(g.reduce((s,x)=>s+x[1]*x[2],0)/u).toFixed(2):'–'}</b> <span class=s>estimate only; the registrar's computation is official</span></div>${list('gwa',[['Subject'],['Grade (1.00–5.00)','number'],['Units','number']])}`},
+Profs:()=>`<h2>Professor finder</h2><p class=s>Shows only what professors choose to share. Entries expire automatically.</p><input placeholder="Search name" oninput="filt(this.value)"><div id=p class=c>Loading…</div>`,
+Login:()=>`<h2>Professor check-in</h2><div class=c>${token?`<input id=place placeholder="Building and room"><select id=hrs><option value=1>For 1 hour<option value=2>For 2 hours<option value=4>For 4 hours</select><button onclick="share()">Share my location</button><button onclick="stop()">Stop sharing</button>`:`<input id=em type=email placeholder="Professor email"><input id=pw type=password placeholder="Password"><button onclick="login()">Sign in</button>`}<p id=msg class=s></p></div>`,
+More:()=>`<h2>Theme</h2><div class=c>${[['sintapp','Sintapp: maroon, gold and flag colors'],['light','Light'],['dark','Dark']].map(t=>`<button onclick="theme('${t[0]}')">${t[1]}</button>`).join('')}</div>
+<details class=c><summary>Support the developer</summary><p>Any amount helps with my college expenses. Salamat! — LCM</p><p>GCash: 09616983098</p><button onclick="copy('09616983098',this)">Copy GCash number</button><p>Bank savings account: 4059445988</p><button onclick="copy('4059445988',this)">Copy account number</button></details>
+<p class=s>Developed by LCM. Unofficial student project, not affiliated with or endorsed by PUP. Your name, student number, classes and grades stay on this device.</p>`};
+function show(){if(!me){$('#n').innerHTML='';$('#m').innerHTML=`<h2>Welcome to Sintapp</h2><div class=c><input id=fn placeholder="First name"><input id=sn placeholder="Surname"><input id=id placeholder="Student number"><p class=s>Check these carefully. They are locked after saving and stay on this device.</p><button onclick="setup()">Save and continue</button></div>`;return}
+$('#who').innerHTML=esc(me.id)+'<br><b>'+esc(me.sn)+'</b>';$('#m').innerHTML=V[tab]();
+$('#n').innerHTML=['Home','Classes','Tasks','GWA','Profs','More'].map(t=>`<button class="${t==tab?'on':''}" onclick="go('${t}')">${t}</button>`).join('');
+if(tab=='Home')news();if(tab=='Profs')profs()}
+function go(t){tab=t;show()}
+function setup(){const [fn,sn,id]=['#fn','#sn','#id'].map(s=>$(s).value.trim());if(fn&&sn&&id){me={fn,sn,id};put('me',me);show()}}
+async function news(){let h;try{if(!navigator.onLine)throw 0;const a=await(await fetch(CFG.NEWS_URL,{cache:'no-store'})).json();h=a.map(x=>`<p><b>${esc(x.title)}</b> <span class=s>${esc(x.date)}</span><br>${esc(x.body)}</p>`).join('')||'No announcements yet.'}catch{h='Could not load news. Check your connection.'}if($('#news'))$('#news').innerHTML=h}
+let rows=[];
+async function profs(){if(!CFG.SUPABASE_URL){$('#p').textContent='Professor sharing is not set up yet.';return}try{rows=await sb('/rest/v1/prof_status?select=place,until,professors(name)');filt('')}catch{$('#p').textContent='Could not load. Check your connection.'}}
+function filt(q){$('#p').innerHTML=rows.filter(r=>r.professors.name.toLowerCase().includes(q.toLowerCase())&&new Date(r.until)>new Date).map(r=>`<p><b>${esc(r.professors.name)}</b><br>${esc(r.place)} <span class=s>until ${new Date(r.until).toLocaleTimeString([],{timeStyle:'short'})}</span></p>`).join('')||'No professor is sharing a location right now.'}
+async function login(){if(!CFG.SUPABASE_URL)return $('#msg').textContent='Professor sharing is not set up yet.';try{const d=await sb('/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email:$('#em').value,password:$('#pw').value})});token=d.access_token;uid=d.user.id;show()}catch{$('#msg').textContent='Sign-in failed. Check your email, password and connection.'}}
+async function send(place,ms){try{await sb('/rest/v1/prof_status',{method:'POST',headers:{Prefer:'resolution=merge-duplicates'},body:JSON.stringify({id:uid,place,until:new Date(Date.now()+ms)})});$('#msg').textContent=ms>0?'Location shared.':'Sharing stopped.'}catch{$('#msg').textContent='Not saved. Sign in again or ask the admin to register you.'}}
+function share(){const p=$('#place').value.trim();if(p)send(p,$('#hrs').value*36e5)}
+function stop(){send('-',-1000)}
+function theme(t){put('t',t);document.documentElement.dataset.t=t}
+function copy(v,b){navigator.clipboard.writeText(v).then(()=>b.textContent='Copied')}
+show();if('serviceWorker'in navigator&&!window.Capacitor)navigator.serviceWorker.register('sw.js');
+</script></body></html>
