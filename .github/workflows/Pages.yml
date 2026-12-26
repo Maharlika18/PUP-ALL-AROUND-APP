@@ -2,6 +2,8 @@ name: Publish PWA
 on:
   push:
     branches: [main]
+  schedule:
+    - cron: '17 * * * *'
   workflow_dispatch: {}
 permissions:
   contents: read
@@ -14,6 +16,25 @@ jobs:
       name: github-pages
     steps:
       - uses: actions/checkout@v4
+      - name: Get PUP announcements
+        run: |
+          python3 - <<'PY'
+          import json, urllib.request, xml.etree.ElementTree as ET
+          from email.utils import parsedate_to_datetime as date
+          try:
+              q = urllib.request.Request('https://www.pup.edu.ph/rss/announcements/', headers={'User-Agent': 'Mozilla/5.0'})
+              x = urllib.request.urlopen(q, timeout=30).read().strip()
+              n = [{'title': i.findtext('title', '').strip(),
+                    'date': date(i.findtext('pubDate')).strftime('%b %d, %Y'),
+                    'link': i.findtext('link', '').strip()}
+                   for i in ET.fromstring(x).iter('item')]
+              if not n:
+                  raise ValueError('no items')
+              json.dump(n, open('www/announcements.json', 'w'))
+              print(len(n), 'announcements loaded')
+          except Exception as e:
+              print('::warning::PUP feed not loaded:', e)
+          PY
       - uses: actions/upload-pages-artifact@v3
         with:
           path: www
